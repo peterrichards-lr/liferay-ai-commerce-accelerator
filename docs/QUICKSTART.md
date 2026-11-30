@@ -21,6 +21,12 @@ sudo curl -L https://github.com/peterrichards-lr/liferay-docker-manager/releases
 
 _(For Windows, Linux, or Intel Macs, refer to the [Official LDM Repository](https://github.com/peterrichards-lr/liferay-docker-manager))._
 
+If LDM is already installed, run `ldm upgrade` first. Quickstart needs LDM
+v2.26.15 or later on a machine that has never run a shared search container:
+v2.26.11 to v2.26.14 stop with `'liferay-search-global' container does not exist`
+([LDM-#2434](https://github.com/peterrichards-lr/liferay-docker-manager/issues/2434),
+[LDM-#2471](https://github.com/peterrichards-lr/liferay-docker-manager/issues/2471)).
+
 > **What has actually been exercised.** AICA's automated verification runs on
 > Linux (`ubuntu-latest`), and the release package is built there. Interactive
 > verification is done on macOS (Apple Silicon). **No part of this path has been
@@ -68,28 +74,6 @@ Run the following command to automatically download the latest release package a
 ```bash
 ldm quickstart aica
 ```
-
-> [!WARNING]
-> **On a machine that has never run an LDM project with shared search, create
-> it before quickstart.** LDM v2.26.11 and later stop quickstart with exit code
-> 3 when the shared search container has never existed:
->
-> ```text
-> ❌  This project uses shared search, but the 'liferay-search-global' container does not exist.
-> ```
->
-> Create it, then run quickstart again:
->
-> ```bash
-> ldm infra setup --search
-> ldm quickstart aica
-> ```
->
-> Running it on a machine that already has the container does no harm. This is
-> an LDM regression
-> ([LDM-#2434](https://github.com/peterrichards-lr/liferay-docker-manager/issues/2434)),
-> and this note goes once a fixed LDM is released
-> ([#1494](https://github.com/peterrichards-lr/liferay-ai-commerce-accelerator/issues/1494)).
 
 LDM will boot the database, Liferay, and the Microservice. Once booted, the Site Initializer automatically builds your demo storefront.
 
@@ -293,4 +277,4 @@ During initial boot, you may see `OptimisticLockException` for `UserImpl`. This 
 
 ---
 
-_Last Reviewed: 2026-11-18_
+_Last Reviewed: 2026-11-30_
