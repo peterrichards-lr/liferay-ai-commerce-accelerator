@@ -192,8 +192,13 @@ test.describe.serial('AICA Headless CLI Client E2E Verification', () => {
       fs.readFileSync(exportPath, 'utf8')
     );
 
+    // The export holds the model's own orders, and the order schema names the
+    // account by `accountId`. Reading `accountExternalReferenceCode`, which the
+    // model never fills, counted every order as one account.
     const orderAccounts = new Set(
-      (orders || []).map((order) => order.accountExternalReferenceCode)
+      (orders || []).map(
+        (order) => order.accountId ?? order.accountExternalReferenceCode
+      )
     );
     console.log(
       `>>> ${orders?.length} live orders over ${orderAccounts.size} of ${accounts?.length} accounts`
