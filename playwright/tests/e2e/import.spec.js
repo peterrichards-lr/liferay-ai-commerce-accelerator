@@ -33,6 +33,42 @@ test.describe.serial('AICA Import & Export Verification', () => {
     );
   });
 
+  // The import above, read back from Liferay. An address without `primary`
+  // failed the postal-address batch with a NullPointerException while the run
+  // stayed green, because nothing checked the address arrived. #1510.
+  test('stores the imported account with its address', async ({ request }) => {
+    const baseUrl = process.env.BASE_URL || 'http://localhost:8080';
+    const username = process.env.LIFERAY_API_USERNAME || 'test@liferay.com';
+    const password = process.env.LIFERAY_API_PASSWORD || 'test';
+    const headers = {
+      Authorization:
+        'Basic ' + Buffer.from(`${username}:${password}`).toString('base64'),
+    };
+    const accountsApi = `${baseUrl}/o/headless-admin-user/v1.0/accounts`;
+
+    await expect
+      .poll(
+        async () => {
+          const account = await request.get(
+            `${accountsApi}/by-external-reference-code/IMP-ACC-TECH`,
+            { headers }
+          );
+          if (!account.ok()) return [];
+          const { id } = await account.json();
+          const addresses = await request.get(
+            `${accountsApi}/${id}/postal-addresses`,
+            { headers }
+          );
+          if (!addresses.ok()) return [];
+          return ((await addresses.json()).items || []).map(
+            (address) => address.streetAddressLine1
+          );
+        },
+        { timeout: 180000, intervals: [5000] }
+      )
+      .toContain('123 Import St');
+  });
+
   test('should export current configuration parameters successfully', async ({
     page,
   }) => {
