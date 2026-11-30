@@ -161,6 +161,47 @@ test.describe.serial('AICA Headless CLI Client E2E Verification', () => {
     expect(parsed.generationConfig.productCount).toBe(15);
   });
 
+  // Live only. Orders are generated in chunks of 10, and each chunk was offered
+  // the first 10 accounts and products and nothing else, so a run of any size
+  // spread its orders over at most 10 accounts (#1474). This run is the
+  // smallest that tells the two apart: 30 orders is three chunks, and with 15
+  // accounts the chunks' windows between them reach all 15.
+  test('spreads live orders beyond the first ten accounts', async () => {
+    test.skip(
+      !(process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY),
+      'Live only: no AI API key is defined in the environment.'
+    );
+    test.setTimeout(1200000);
+
+    const stdout = await runCliCommand(
+      `${aicaBin} generate --products 12 --accounts 15 --account-type person --orders 30 --images none --pdfs none`
+    );
+    expect(stdout).toContain('Success! Session successfully completed');
+
+    const sessionId = stdout.match(
+      /Session ID:\s*(AICA-SESSION-[a-zA-Z0-9-]+)/
+    )?.[1];
+    expect(sessionId).toBeDefined();
+
+    const exportPath = path.resolve(
+      __dirname,
+      `../../../test-results/cli-export-live-orders.json`
+    );
+    await runCliCommand(`${aicaBin} export ${sessionId} ${exportPath}`);
+    const { accounts, orders } = JSON.parse(
+      fs.readFileSync(exportPath, 'utf8')
+    );
+
+    const orderAccounts = new Set(
+      (orders || []).map((order) => order.accountExternalReferenceCode)
+    );
+    console.log(
+      `>>> ${orders?.length} live orders over ${orderAccounts.size} of ${accounts?.length} accounts`
+    );
+    expect(accounts.length).toBeGreaterThan(10);
+    expect(orderAccounts.size).toBeGreaterThan(10);
+  });
+
   test('should execute aica delete --all to teardown generated data (final cleanup)', async () => {
     test.setTimeout(120000);
 
