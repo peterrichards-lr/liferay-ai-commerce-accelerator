@@ -649,6 +649,16 @@ class OrderGenerator extends BaseGenerator {
     }
     if (accounts.length === 0)
       throw new Error('No accounts found to pick from.');
+    // Said out loud because a random pick spreads orders over every account,
+    // which is what the live check for #1474 measures: it should come from the
+    // model's choices, and this is how a run shows that it did.
+    this.logger?.warn(
+      'Order account not among those offered; picked one at random',
+      {
+        requestedERC,
+        requestedId,
+      }
+    );
     return accounts[Math.floor(Math.random() * accounts.length)];
   }
 
