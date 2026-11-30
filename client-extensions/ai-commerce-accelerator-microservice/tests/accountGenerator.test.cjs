@@ -1,4 +1,5 @@
 const AccountGenerator = require('../generators/accountGenerator.cjs');
+const { importedAddress } = AccountGenerator;
 const PersistenceService = require('../services/persistenceService.cjs');
 
 describe('AccountGenerator', () => {
@@ -264,6 +265,83 @@ describe('AccountGenerator', () => {
       regionTitle: 'Tashkent',
     });
   });
+  // An imported address without `primary` failed Liferay's postal-address
+  // batch with a NullPointerException, and the address was lost. #1510.
+  describe('imported addresses (#1510)', () => {
+    it('defaults primary to false when the import leaves it out', () => {
+      expect(importedAddress({ addressType: 'billing' }, 'ACC-1').primary).toBe(
+        false
+      );
+    });
+
+    it('keeps a primary the import sets', () => {
+      expect(importedAddress({ primary: true }, 'ACC-1').primary).toBe(true);
+    });
+
+    it('replaces a primary that is not a boolean', () => {
+      expect(importedAddress({ primary: null }, 'ACC-1').primary).toBe(false);
+    });
+
+    it('names an unnamed address from its type, as the generators do', () => {
+      expect(importedAddress({ addressType: 'billing' }, 'ACC-1').name).toBe(
+        'Billing Address'
+      );
+      expect(importedAddress({}, 'ACC-1').name).toBe('Address');
+      expect(importedAddress({ name: 'HQ' }, 'ACC-1').name).toBe('HQ');
+    });
+
+    it('keeps the import fields and an ERC it supplies, and records the account', () => {
+      const address = importedAddress(
+        {
+          streetAddressLine1: '123 Import St',
+          externalReferenceCode: 'ADDR-SRC',
+        },
+        'ACC-1'
+      );
+
+      expect(address).toMatchObject({
+        streetAddressLine1: '123 Import St',
+        externalReferenceCode: 'ADDR-SRC',
+        accountERC: 'ACC-1',
+      });
+    });
+
+    it('gives every address the import step queues a primary', async () => {
+      const sessionId = `acc-import-${Date.now()}`;
+      await persistence.createSession({
+        sessionId,
+        flowType: 'accounts',
+        status: 'STARTED',
+        context: {
+          config: {},
+          options: {},
+          accountDataList: [
+            {
+              name: 'Imported',
+              externalReferenceCode: 'ACC-IMP',
+              addresses: [
+                { addressType: 'billing', streetAddressLine1: '123 Import St' },
+              ],
+            },
+          ],
+          steps: [{ name: 'generate-account-data' }],
+        },
+      });
+
+      await generator._runAccountDataGenerationStep(sessionId);
+
+      const { addressesToCreate } = (await persistence.getSession(sessionId))
+        .context;
+      expect(addressesToCreate).toEqual([
+        expect.objectContaining({
+          accountERC: 'ACC-IMP',
+          primary: false,
+          name: 'Billing Address',
+        }),
+      ]);
+    });
+  });
+
   describe('create-addresses on a second attempt (#895)', () => {
     const addressSession = async (sessionId) => {
       await persistence.createSession({
