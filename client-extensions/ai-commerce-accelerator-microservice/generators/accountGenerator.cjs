@@ -12,6 +12,28 @@ const {
 const { streetLine } = require('../utils/streetAddress.cjs');
 const { completeGenerationStep } = require('../utils/generationShortfall.cjs');
 
+/**
+ * An imported address, completed the way a generated one is.
+ *
+ * Imports pass addresses through as given, and an address without `primary`
+ * fails Liferay's postal-address batch with a NullPointerException: the batch
+ * handler unboxes `getPrimary()` without a null check. The address is lost and
+ * the import otherwise succeeds. `name` gets the generators' default too. #1510.
+ */
+function importedAddress(addr, accountERC) {
+  const typeLabel = addr.addressType
+    ? `${toTitleCase(addr.addressType).replace(/-/g, ' ')} `
+    : '';
+  return {
+    ...addr,
+    name: addr.name || `${typeLabel}Address`,
+    primary: typeof addr.primary === 'boolean' ? addr.primary : false,
+    externalReferenceCode:
+      addr.externalReferenceCode || createERC(ERC_PREFIX.ADDRESS),
+    accountERC,
+  };
+}
+
 const S = WORKFLOW_STEPS;
 
 class AccountGenerator extends BaseGenerator {
@@ -170,12 +192,9 @@ class AccountGenerator extends BaseGenerator {
         // Normalize address structures for imported data
         if (Array.isArray(account.addresses)) {
           for (const addr of account.addresses) {
-            addressesToCreate.push({
-              ...addr,
-              externalReferenceCode:
-                addr.externalReferenceCode || createERC(ERC_PREFIX.ADDRESS),
-              accountERC: account.externalReferenceCode,
-            });
+            addressesToCreate.push(
+              importedAddress(addr, account.externalReferenceCode)
+            );
           }
           delete account.addresses;
         }
@@ -904,3 +923,4 @@ class AccountGenerator extends BaseGenerator {
 }
 
 module.exports = AccountGenerator;
+module.exports.importedAddress = importedAddress;
