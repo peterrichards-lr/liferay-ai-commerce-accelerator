@@ -1017,23 +1017,23 @@
   resolved "https://registry.yarnpkg.com/@keyv/serialize/-/serialize-1.1.1.tgz#0c01dd3a3483882af7cf3878d4e71d505c81fc4a"
   integrity sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==
 
-"@liferay/accelerator-sdk@git+https://github.com/peterrichards-lr/liferay-accelerator-sdk.git#v0.12.8":
-  version "0.12.8"
-  resolved "git+https://github.com/peterrichards-lr/liferay-accelerator-sdk.git#10623e759fda83f1b374d2bfce39c3c3e91a65c8"
+"@liferay/accelerator-sdk@git+https://github.com/peterrichards-lr/liferay-accelerator-sdk.git#v0.12.9":
+  version "0.12.9"
+  resolved "git+https://github.com/peterrichards-lr/liferay-accelerator-sdk.git#f96f2cd64efa7583f03fec0555c8dddddfb4959b"
   dependencies:
     "@modelcontextprotocol/sdk" "^1.32.2"
-    "@rotty3000/config-node" "^0.4.1"
+    "@rotty3000/config-node" "^0.6.1"
     ajv "^8.12.0"
     ajv-formats "^3.0.1"
-    axios "^1.21.0"
-    better-sqlite3 "13.0.3"
+    axios "^1.21.1"
+    better-sqlite3 "13.2.0"
     csv-parse "^7.0.3"
     fast-uri "^4.2.3"
     form-data "^4.0.6"
     lodash "^4.18.1"
     memory-cache "^0.2.0"
     node-stream-zip "^1.16.0"
-    ws "^8.22.1"
+    ws "^8.23.0"
     zod "^4.6.7"
 
 "@minimistjs/subarg@^1.0.0":
@@ -1479,10 +1479,10 @@
   resolved "https://registry.yarnpkg.com/@rollup/rollup-win32-x64-msvc/-/rollup-win32-x64-msvc-4.68.8.tgz#e9e7864c78e992f533d468bbbbeaaa1b711f4347"
   integrity sha512-/W1LBsMeQAdiCuH3Z2gkRspl3mlxL+butknhq4vXjmxO45vuT08BqhehxDoE4YS+m6s9lhpq6M9/PjTEAg8PYw==
 
-"@rotty3000/config-node@^0.4.1":
-  version "0.4.2"
-  resolved "https://registry.yarnpkg.com/@rotty3000/config-node/-/config-node-0.4.2.tgz#f48bacfc23242ae230dbdcc9a74b1a0229f77c57"
-  integrity sha512-TvOv8/7tUB9s74J9Po7a96fVk+koJdEdV6TiR+GdW3bayWZJSl+qJC+w7iiylGA3L+gGiOoVnetsY6lj5a06yA==
+"@rotty3000/config-node@^0.6.1":
+  version "0.6.1"
+  resolved "https://registry.yarnpkg.com/@rotty3000/config-node/-/config-node-0.6.1.tgz#3c385e8b674005f399faa747503b1d91ba369319"
+  integrity sha512-zQkBS0mGpBAoP2+GYVUc+93yCK0kSwJ8XVNMa9lWzvQjy4DTMkhKq/qPHIf5VSLLsbIo0WB/3t2Zm+hbDuyQ7w==
 
 "@rotty3000/config-node@^0.6.1":
   version "0.6.1"
@@ -2044,7 +2044,7 @@ available-typed-arrays@^1.0.7:
   dependencies:
     possible-typed-array-names "^1.0.0"
 
-axios@^1.21.0, axios@^1.21.1:
+axios@^1.21.1:
   version "1.21.1"
   resolved "https://registry.yarnpkg.com/axios/-/axios-1.21.1.tgz#e15d57924d677aea9adb9f06b112b13b9ea0b9dd"
   integrity sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ==
@@ -2097,13 +2097,6 @@ bcp-47@^2.1.2:
     is-alphabetical "^2.0.0"
     is-alphanumerical "^2.0.0"
     is-decimal "^2.0.0"
-
-better-sqlite3@13.0.3:
-  version "13.0.3"
-  resolved "https://registry.yarnpkg.com/better-sqlite3/-/better-sqlite3-13.0.3.tgz#b6ea0dc7fff7e28d04d9093e81051d38f7beabe2"
-  integrity sha512-RbOBxmLBG8uvFUc15X9+9SFemKcQ0WBuISBVkpuiaUB2qblC8UWlHEjdWVoZ8AdhSwmoEgsiXKfopX0CQxaACQ==
-  dependencies:
-    node-addon-api "^8.0.0"
 
 better-sqlite3@13.2.0, better-sqlite3@^13.2.0:
   version "13.2.0"
@@ -6569,7 +6562,7 @@ wrappy@1:
   resolved "https://registry.yarnpkg.com/wrappy/-/wrappy-1.0.2.tgz#b5243d8f3ec1aa35f1364605bc0d1036e30ab69f"
   integrity sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==
 
-ws@^8.21.0, ws@^8.22.1, ws@^8.23.0:
+ws@^8.21.0, ws@^8.23.0:
   version "8.23.0"
   resolved "https://registry.yarnpkg.com/ws/-/ws-8.23.0.tgz#e1af4314ad9d4cfde4684d08a9f09b322830e84e"
   integrity sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==
