@@ -214,9 +214,13 @@ nav:
   - Tutorials:
       - Quick start: QUICKSTART.md
   - How-to guides:
+      - Prerequisites: PREREQUISITES.md
+      - Configuration: CONFIGURATION.md
+      - Deployment: DEPLOYMENT.md
       - Local execution: LOCAL_EXECUTION.md
       - SaaS targeting: SaaS_TARGETING_GUIDE.md
   - Reference:
+      - CLI reference: CLI.md
       - Prompt templates: PROMPT_TEMPLATES.md
       - MCP server: MCP.md
       - JSON Web Services: JSONWS_GUIDE.md
@@ -241,13 +245,7 @@ nav:
       - Accelerator SDK (LDK): LDK_ARCHITECTURE.md
   - Project and contributing:
       - How to contribute: contributing.md
+      - Testing: TESTING.md
+      - Releases: RELEASES.md
       - Code of conduct: code-of-conduct.md
   - About these docs: about.md
-
-# PR 3 (#1297) adds the pages this navigation does not yet carry:
-# getting-started/prerequisites.md, getting-started/configuration.md,
-# using/cli.md, using/entity-resolution.md,
-# using/dependency-aware-operations.md, deployment.md, testing.md and
-# releases.md. They are absent from `nav` rather than stubbed, because a
-# stub is a page that exists and says nothing, and `--strict` cannot tell
-# the two apart.

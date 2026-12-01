@@ -105,7 +105,8 @@ The release package ships the client extensions, OSGi modules, and site initiali
 aica generate --demo --products 10 --accounts 10 --orders 50
 ```
 
-Or use the **AI Data Generator** screen in Liferay, described in [Features & Capabilities](./FEATURES.md).
+`aica` is the command-line client in a clone of this repository; the
+[CLI reference](./CLI.md) shows how to run it. Or use the **AI Data Generator** screen in Liferay, described in [Features & Capabilities](./FEATURES.md).
 
 ### 4. Give Docker enough memory
 
@@ -277,4 +278,4 @@ During initial boot, you may see `OptimisticLockException` for `UserImpl`. This 
 
 ---
 
-_Last Reviewed: 2026-11-30_
+_Last Reviewed: 2026-12-01_
