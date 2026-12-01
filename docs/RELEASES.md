@@ -34,7 +34,7 @@ built for one line do not resolve on another.
 | v3.3.41 to v3.3.53 | 2026.Q1.7 LTS | —                   |
 
 On a DXP older than 2026.Q4.0, restart Liferay once after the first boot; see
-the note in [Import & launch AICA](./QUICKSTART.md#3-import-launch-aica).
+the note under step 3 of the [Quick Start](./QUICKSTART.md).
 
 ## How a release is made
 

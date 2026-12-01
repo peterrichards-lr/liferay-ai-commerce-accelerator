@@ -57,7 +57,7 @@ On a DXP older than **2026.Q4.0**, restart Liferay once after AICA's first
 deployment. Until then Liferay has not granted AICA's application access to
 its configuration object, and the microservice logs
 `Liferay refused the AICA configuration read (403)`. From Q4.0 no restart is
-needed. See the note in [Import & launch AICA](./QUICKSTART.md#3-import-launch-aica).
+needed. See the note under step 3 of the [Quick Start](./QUICKSTART.md).
 
 ## AI providers
 
