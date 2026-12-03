@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  # To dispatch E2E Verification once the release is published (#1516).
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -275,3 +277,18 @@ jobs:
             liferay-ai-commerce-accelerator.ldmp.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # The release above is created with GITHUB_TOKEN, and GitHub starts no
+      # workflow from that token's events, so E2E Verification's old
+      # `release: published` trigger never fired after v3.3.45. A
+      # workflow_dispatch is the exception GitHub allows. The inputs are what
+      # the release trigger ran with: the nightly's node and no AI key. The
+      # tag is the ref, so the suite runs the released code. See #1516.
+      - name: Start E2E Verification on the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+        run: |
+          gh workflow run e2e-verification.yml --repo "$GITHUB_REPOSITORY" \
+            --ref "$RELEASE_TAG" -f node_target=nightly -f ai_provider=none
+          echo "Started E2E Verification on $RELEASE_TAG"

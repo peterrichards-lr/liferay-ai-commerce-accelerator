@@ -51,12 +51,13 @@ A release starts when a version tag (`v*`) is pushed. Two workflows follow:
    after publication, so it reports a broken release rather than preventing
    one.
 
-The [end-to-end suite](./TESTING.md#end-to-end-in-github-actions) is run by
-hand around a release. Its workflow also lists a trigger on publication, but
-the release is created by the packaging workflow's own token, and GitHub
-starts no further workflows from that. It last started on its own for
-v3.3.45, the last release published by a person rather than by the
-workflow.
+Once the release is published, LDM Package Release also starts the
+[end-to-end suite](./TESTING.md#end-to-end-in-github-actions) on the tag,
+on the nightly's node and without live AI. Like the Quickstart Check, it
+reports on a release rather than gating it. It is started by a dispatch
+because the release is created with the workflow's own token, and GitHub
+starts no workflow from that token's events; a trigger on publication last
+fired for v3.3.45.
 
 The verification script also runs on any package on disk, so a release can be
 checked without publishing one:
@@ -79,4 +80,4 @@ files to a release marked as a pre-release. It produces no `.ldmp`, so
 
 ---
 
-_Last Reviewed: 2026-12-01_
+_Last Reviewed: 2026-12-03_
