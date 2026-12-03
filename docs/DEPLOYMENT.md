@@ -13,9 +13,10 @@ each.
 | Liferay Experience Cloud (SaaS) | [A local microservice](#liferay-experience-cloud-saas) targeting it |
 
 Whichever you choose, the shared OSGi modules must be built for the DXP line
-Liferay runs. AICA pins **DXP 2026.Q4.0** and shared modules **v3.7.0**; see
+Liferay runs. AICA pins **DXP 2026.Q4.0** and shared modules **v3.7.0**, which
+also run on later 2026.Q4 patches; see
 [Shared OSGi modules](./LOCAL_EXECUTION.md#shared-osgi-modules) for why
-another line will not do.
+another quarter will not do.
 
 ## The release package
 
@@ -47,7 +48,7 @@ yarn install
 `deploy` builds every client extension and copies it to
 `bundles/osgi/client-extensions/`. It also downloads the pinned shared OSGi
 modules into `bundles/osgi/modules/`, and refuses to when the bundle installed
-under `bundles/` runs a different DXP line. To deploy to a Liferay elsewhere,
+under `bundles/` runs another quarter, or an earlier patch than the pin. To deploy to a Liferay elsewhere,
 copy those files to the same directories under that Liferay's home.
 
 The microservice runs outside Liferay. Start it through Gradle, so it
@@ -78,7 +79,8 @@ At boot it:
 1. reads the DXP line the image runs from `portal-impl.jar`;
 2. fetches the release's `modules.json` manifest;
 3. downloads each module, checks it was built for the pinned line, and
-   verifies its SHA-256 checksum;
+   verifies its SHA-256 checksum. The image may run the pinned line or a later
+   patch of the same quarter, such as 2026.Q4.1 for a 2026.Q4.0 pin;
 4. moves the modules into `/opt/liferay/deploy`.
 
 Any failure skips the affected modules and lets the boot continue, with an
@@ -92,8 +94,9 @@ returning 404.
 environment moves to a new DXP line:
 
 1. **Move the Liferay image first.** `deploy.sh` compares the image's line
-   with `EXPECTED_DXP_LINE`, and on a mismatch stages nothing and logs which
-   lines it found.
+   with `EXPECTED_DXP_LINE`. On another quarter, or an earlier patch, it
+   stages nothing and logs which lines it found. A later patch of the same
+   quarter needs no change to `deploy.sh`.
 2. Then take the `deploy.sh` from the AICA release that matches the new line,
    or set `RELEASE` and `EXPECTED_DXP_LINE` to a shared-modules release built
    for it.
@@ -130,4 +133,4 @@ boot log says why.
 
 ---
 
-_Last Reviewed: 2026-12-01_
+_Last Reviewed: 2026-12-03_

@@ -49,9 +49,18 @@ describe('the shared OSGi pin (#1023)', () => {
     );
   });
 
+  // The same line, or a later patch of its quarter, as build.gradle and
+  // deploy.sh both allow (#1515).
   it('runs the bundles on the line the workspace declares', () => {
-    expect(gradleProperty('aica.shared.osgi.dxp.line')).toBe(
-      gradleProperty('liferay.workspace.product')
-    );
+    const parts = (line) =>
+      line.match(/^dxp-(\d{4})\.q([1-4])\.(\d+)(?:-lts)?$/)?.slice(1);
+    const pinned = gradleProperty('aica.shared.osgi.dxp.line');
+    const workspace = gradleProperty('liferay.workspace.product');
+
+    if (workspace === pinned) return;
+
+    const [year, quarter, patch] = parts(workspace) ?? [];
+    expect(parts(pinned)?.slice(0, 2)).toEqual([year, quarter]);
+    expect(Number(patch)).toBeGreaterThanOrEqual(Number(parts(pinned)[2]));
   });
 });

@@ -52,6 +52,31 @@
 		printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/^dxp-//' | tr -cd 'a-z0-9.'
 	}
 
+	# "<year> <quarter> <patch>" for a quarterly line, nothing for anything else.
+	# An LTS suffix names the same line, so it is dropped.
+	line_parts() {
+		normalise_line "$1" | sed -nE 's/^(dxp)?([0-9]{4})\.q([1-4])\.([0-9]+)(lts)?$/\2 \3 \4/p'
+	}
+
+	# Prints "same" when portal $1 runs pinned line $2, "later" when it runs a
+	# later patch of the same year and quarter, and nothing otherwise. Bundles
+	# built for a quarter import kernel packages whose majors move between
+	# quarters (#1484) but have held across one quarter's patches (q1.7-lts to
+	# q1.12-lts), so a later patch is accepted and an earlier one is not: its
+	# exports can sit below the ranges' floors. See #1515.
+	compare_line() {
+		if [ "$(normalise_line "$1")" = "$(normalise_line "$2")" ]; then
+			echo same
+			return 0
+		fi
+		# shellcheck disable=SC2046
+		set -- $(line_parts "$1") $(line_parts "$2")
+		if [ $# -eq 6 ] && [ "$1" = "$4" ] && [ "$2" = "$5" ] && [ "$3" -gt "$6" ]; then
+			echo later
+		fi
+		return 0
+	}
+
 	portal_line=
 	if [ -f "$PORTAL_IMPL_JAR" ] && command -v unzip >/dev/null 2>&1; then
 		portal_line=$(unzip -p "$PORTAL_IMPL_JAR" META-INF/MANIFEST.MF 2>/dev/null |
@@ -64,10 +89,18 @@
 	if [ -z "$portal_line" ]; then
 		echo "[deploy.sh] WARNING: cannot read the portal's DXP line from $PORTAL_IMPL_JAR"
 		echo "[deploy.sh]          - staging without checking it against $EXPECTED_DXP_LINE"
-	elif [ "$(normalise_line "$portal_line")" != "$(normalise_line "$EXPECTED_DXP_LINE")" ]; then
-		portal_mismatch=1
 	else
-		echo "[deploy.sh] Portal runs $portal_line"
+		case $(compare_line "$portal_line" "$EXPECTED_DXP_LINE") in
+		same)
+			echo "[deploy.sh] Portal runs $portal_line"
+			;;
+		later)
+			echo "[deploy.sh] Portal runs $portal_line, a later patch of $EXPECTED_DXP_LINE"
+			;;
+		*)
+			portal_mismatch=1
+			;;
+		esac
 	fi
 
 	manifest=$TMPDIR/modules.json
@@ -75,8 +108,9 @@
 		# Refused for the same reason as a bundle built for another line below:
 		# staged, it would 404 with only the boot log to say why.
 		echo "[deploy.sh] ERROR: this portal runs $portal_line, but $RELEASE is pinned for"
-		echo "[deploy.sh]        $EXPECTED_DXP_LINE. No modules deployed. Move the Liferay image"
-		echo "[deploy.sh]        to $EXPECTED_DXP_LINE, or pin RELEASE and EXPECTED_DXP_LINE back."
+		echo "[deploy.sh]        $EXPECTED_DXP_LINE and its later patches. No modules deployed."
+		echo "[deploy.sh]        Move the Liferay image to that line, or pin RELEASE and"
+		echo "[deploy.sh]        EXPECTED_DXP_LINE to a release built for $portal_line."
 	elif ! curl --fail --location --silent --show-error --output "$manifest" "$BASE/modules.json"; then
 		echo "[deploy.sh] ERROR: cannot fetch modules.json for $RELEASE - no modules deployed"
 	else
