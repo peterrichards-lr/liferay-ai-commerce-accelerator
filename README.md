@@ -28,6 +28,8 @@ The index routes by what you are trying to do and lists every document by
 subject. The most common destinations:
 
 - **[Quick Start Guide](./docs/QUICKSTART.md)**: Full instructions for manual installation, running the microservices, and automated testing.
+- **[Prerequisites](./docs/PREREQUISITES.md)** and **[Configuration](./docs/CONFIGURATION.md)**: What to install first, and every setting by purpose.
+- **[CLI Reference](./docs/CLI.md)**: The `aica` command-line client.
 - **[Local Execution Guide](./docs/LOCAL_EXECUTION.md)**: Running AICA against an existing DXP environment, without LDM.
 - **[Architectural Overview](./docs/ARCHITECTURE.md)**: The stateful workflow engine and system map, with [deep dives](./docs/deep-dives/README.md) per subsystem.
 - **[Features & Capabilities](./docs/FEATURES.md)**: Details on AI generation, real-time monitoring, and visual assets.
@@ -40,41 +42,16 @@ agent context for maintainers and AI agents. You do not need to read them)._
 
 ---
 
-## 💻 Native CLI Command Suite (`aica`)
+## 💻 Command-line client (`aica`)
 
-AICA features a zero-dependency, native headless command line interface **`aica`** to automate catalog seeding, teardowns, and dataset migrations directly from your scripts or CI/CD pipelines:
+AICA has a zero-dependency command-line client, **`aica`**, for scripting catalogue seeding, teardown and dataset migration from your own scripts or CI pipelines:
 
 ```bash
-# Verify connection to local microservice and handshake with DXP
-aica connect
-
-# Seed a demo catalog of 10 Products, 10 B2B Accounts, and 50 Orders in <2 minutes!
-aica generate --demo --products 10 --accounts 10 --orders 50
-
-# Retrieve and pretty-print the current active configuration parameters
-aica config get
-
-# Set a single configuration parameter dynamically
-aica config set --key liferayUrl --value "https://my-custom-dxp.com"
-
-# Export a completed generation dataset to JSON for portability
-aica export AICA-SESSION-12345 ./my-saved-dataset.json
-
-# Export it as a package instead, carrying the images and attachments with it
-aica export AICA-SESSION-12345 --bundle ./solara-moto.aicap
-
-# Or read a package back out of a live instance, when the media was never held locally
-aica extract --instance ./from-uat.aicap
-
-# Import and re-scaffold a saved dataset or package on another Liferay DXP instance
-aica import ./solara-moto.aicap
-
-# Pick a failed import up where it stopped, instead of redoing what already worked
-aica import --resume AICA-SESSION-12345
-
-# Wipe all generated commerce entities globally, leaving Liferay perfectly clean
-aica delete --all
+# Seed a demo catalog of 10 Products, 10 Accounts, and 50 Orders, at no AI cost
+node scripts/aica-cli.cjs generate --demo --products 10 --accounts 10 --orders 50
 ```
+
+Every command, how it finds its settings and how it authenticates is in the **[CLI reference](./docs/CLI.md)**.
 
 ---
 
@@ -125,4 +102,4 @@ Full detail, including what enforces each of those statements, is on
 
 ---
 
-_Last Updated: 2026-10-15_ | _Last Reviewed: 2026-10-15_
+_Last Updated: 2026-12-01_ | _Last Reviewed: 2026-12-01_
