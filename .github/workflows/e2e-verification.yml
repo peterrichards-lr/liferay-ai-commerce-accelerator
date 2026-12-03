@@ -1,8 +1,11 @@
 name: E2E Verification
 
 on:
-  release:
-    types: [published]
+  # No `release: published` trigger. Releases are created by package-ldmp.yml
+  # with GITHUB_TOKEN, and GitHub starts no workflow from that token's events,
+  # so the trigger last fired for v3.3.45, the last release a person published.
+  # package-ldmp.yml dispatches this workflow against the tag instead, which
+  # that token may do. See #1516.
   workflow_dispatch:
     inputs:
       # Free text, not a choice list: the options named Peter's own nodes in a
@@ -65,8 +68,8 @@ on:
     - cron: '0 2 * * *'
 
 jobs:
-  # Only meaningful for the nightly schedule: release/workflow_dispatch are
-  # explicit requests to verify, so they always run the full suite.
+  # Only meaningful for the nightly schedule: a dispatch, by hand or after a
+  # release, is an explicit request to verify, so it always runs the full suite.
   check-for-changes:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest

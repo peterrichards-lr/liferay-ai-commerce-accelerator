@@ -109,7 +109,9 @@ instead gives deterministic mock data with no calls.
 
 ## End-to-end in GitHub Actions
 
-The **E2E Verification** workflow runs the same suite. It is started by hand:
+The **E2E Verification** workflow runs the same suite. It runs every night
+when `master` has changed since its last successful run, after each release
+(see [Releases](./RELEASES.md)), and by hand:
 
 ```bash
 gh workflow run e2e-verification.yml --ref master \
@@ -135,4 +137,4 @@ preventing one. See [Releases](./RELEASES.md).
 
 ---
 
-_Last Reviewed: 2026-12-01_
+_Last Reviewed: 2026-12-03_
