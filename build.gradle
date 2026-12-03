@@ -146,12 +146,45 @@ downloadSharedOsgiModules {
 		// 2026-09-09. Tie the two together so the hazard cannot recur silently.
 		def workspaceProduct = project.findProperty("liferay.workspace.product")
 
-		if (workspaceProduct && workspaceProduct != expectedDxpLine) {
+		// "dxp-2026.q1.12-lts" and "2026.Q1.12 LTS" describe one line in
+		// two spellings; compare them with the punctuation and case removed
+		// rather than trying to reconstruct either format.
+		def normalise = {
+			String v ->
+			v?.toLowerCase()?.replaceFirst(/^dxp-/, "")?.replaceAll(/[^a-z0-9.]/, "")
+		}
+
+		// [year, quarter, patch] for a quarterly line, null for anything
+		// else. An LTS suffix names the same line, so it is dropped.
+		def lineParts = {
+			String v ->
+			def match = normalise(v) =~ /^(?:dxp)?(\d{4})\.q([1-4])\.(\d+)(?:lts)?$/
+			match.matches() ? [match.group(1), match.group(2), match.group(3) as int] : null
+		}
+
+		// Whether a portal on `actual` can run bundles built for `pinned`:
+		// the same line, or a later patch of the same year and quarter.
+		// Kernel package majors move between quarters (#1484) but have held
+		// across one quarter's patches (q1.7-lts to q1.12-lts). An earlier
+		// patch is refused, as its exports can sit below the ranges' floors.
+		// See #1515, and lcp-scripts/deploy.sh, which applies the same rule.
+		def runsLine = {
+			String actual, String pinned ->
+			if (normalise(actual) == normalise(pinned)) {
+				return true
+			}
+			def a = lineParts(actual)
+			def p = lineParts(pinned)
+			a && p && a[0] == p[0] && a[1] == p[1] && a[2] >= p[2]
+		}
+
+		if (workspaceProduct && !runsLine(workspaceProduct, expectedDxpLine)) {
 			throw new GradleException(
 				"aica.shared.osgi.dxp.line is ${expectedDxpLine} but " +
 				"liferay.workspace.product is ${workspaceProduct}. The shared bundles " +
 				"would be built for a different Liferay line than the one this " +
-				"workspace runs, and would fail to resolve. Move both together.")
+				"workspace runs, and would fail to resolve. Move both together, or " +
+				"keep the workspace on a later patch of the same quarter.")
 		}
 
 		// ...and the check above still compares a declaration to a
@@ -177,21 +210,13 @@ downloadSharedOsgiModules {
 					.mainAttributes.getValue("Liferay-Portal-Version-Display-Name") : null
 			}
 
-			// "dxp-2026.q1.12-lts" and "2026.Q1.12 LTS" describe one line in
-			// two spellings; compare them with the punctuation and case removed
-			// rather than trying to reconstruct either format.
-			def normalise = {
-				String v ->
-				v?.toLowerCase()?.replaceFirst(/^dxp-/, "")?.replaceAll(/[^a-z0-9.]/, "")
-			}
-
-			if (installedLine && normalise(installedLine) != normalise(expectedDxpLine)) {
+			if (installedLine && !runsLine(installedLine, expectedDxpLine)) {
 				throw new GradleException(
 					"The Liferay bundle installed under bundles/ is ${installedLine}, but " +
 					"aica.shared.osgi.dxp.line is ${expectedDxpLine}. The shared bundles " +
-					"would be staged into a portal on a different line and would fail to " +
-					"resolve. Re-initialise the bundle for ${expectedDxpLine}, or move the " +
-					"pin back to match what is installed.")
+					"run on that line and its later patches; staged into this portal they " +
+					"would fail to resolve. Re-initialise the bundle for ${expectedDxpLine}, " +
+					"or move the pin to match what is installed.")
 			}
 		}
 

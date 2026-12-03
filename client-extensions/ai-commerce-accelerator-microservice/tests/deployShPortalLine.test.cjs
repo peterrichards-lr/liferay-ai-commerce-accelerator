@@ -53,8 +53,23 @@ function portalImplJar(dir, displayName) {
   return jar;
 }
 
-function source({ jar }) {
+// `pinned` sources a copy with EXPECTED_DXP_LINE rewritten, so a rule about
+// patches can be checked against a pin that has patches below it.
+function source({ jar, pinned }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deploy-sh-'));
+  let script = DEPLOY_SH;
+
+  if (pinned) {
+    script = path.join(dir, 'deploy.sh');
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    fs.writeFileSync(
+      script,
+      fs
+        .readFileSync(DEPLOY_SH, 'utf8')
+        .replace(/^(\s*EXPECTED_DXP_LINE=)\S+$/m, `$1${pinned}`)
+    );
+  }
+
   const bin = path.join(dir, 'bin');
   const curlLog = path.join(dir, 'curl.log');
   // eslint-disable-next-line security/detect-non-literal-fs-filename
@@ -74,7 +89,7 @@ function source({ jar }) {
     'bash',
     [
       '-c',
-      `source "${DEPLOY_SH}"; status=$?; echo "status=$status"; echo "flags=$-"`,
+      `source "${script}"; status=$?; echo "status=$status"; echo "flags=$-"`,
     ],
     {
       encoding: 'utf8',
@@ -119,6 +134,44 @@ describe('deploy.sh against the portal it runs in (#1486)', () => {
 
     expect(stdout).toContain('ERROR: this portal runs 2026.Q3.0');
     expect(stdout).toContain('No modules deployed');
+    expect(curled).toBe('');
+    expect(stdout).toContain('status=0');
+    expect(stdout).not.toMatch(/flags=\S*[eu]/);
+  });
+
+  // Bundles for a quarter run on its later patches, as v3.x did from
+  // q1.7-lts to q1.12-lts, so a portal moved to Q4.1 keeps its modules. #1515.
+  it.each([
+    ['dxp-2026.q4.0', '2026.Q4.1'],
+    ['dxp-2026.q4.3', '2026.Q4.12'],
+    ['dxp-2026.q1.7-lts', '2026.Q1.12 LTS'],
+  ])('stages bundles pinned for %s on a %s portal', (pinned, portal) => {
+    const { stdout, curled } = source({
+      pinned,
+      jar: (dir) => portalImplJar(dir, portal),
+    });
+
+    expect(stdout).toContain(
+      `Portal runs ${portal}, a later patch of ${pinned}`
+    );
+    expect(curled).toContain('/modules.json');
+    expect(stdout).toContain('status=0');
+  });
+
+  // An earlier patch can export kernel packages below the ranges' floors, and
+  // another quarter or year moves their majors (#1484).
+  it.each([
+    ['dxp-2026.q4.3', '2026.Q4.2'],
+    ['dxp-2026.q4.0', '2026.Q1.5'],
+    ['dxp-2026.q4.0', '2027.Q4.0'],
+    ['dxp-2026.q4.0', '7.4.13'],
+  ])('refuses bundles pinned for %s on a %s portal', (pinned, portal) => {
+    const { stdout, curled } = source({
+      pinned,
+      jar: (dir) => portalImplJar(dir, portal),
+    });
+
+    expect(stdout).toContain(`ERROR: this portal runs ${portal}`);
     expect(curled).toBe('');
     expect(stdout).toContain('status=0');
     expect(stdout).not.toMatch(/flags=\S*[eu]/);
