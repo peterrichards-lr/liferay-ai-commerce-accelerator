@@ -115,10 +115,15 @@ the new one with both registering the same endpoints. Only predecessors of
 bundles listed in `sharedOsgiBundles` are pruned; another adopter's rename is
 not this workspace's business.
 
-The published artifacts and this workspace must be on the **same** DXP line.
-`aica.shared.osgi.dxp.line` is asserted against the release manifest, and the
-build additionally refuses to run when it diverges from
-`liferay.workspace.product`, so the two cannot drift apart unnoticed.
+The published artifacts and this workspace must be on the **same** DXP line:
+the pinned line, or a later patch of its quarter. `aica.shared.osgi.dxp.line`
+is asserted against the release manifest, and the build additionally refuses
+to run when `liferay.workspace.product`, or the bundle installed under
+`bundles/`, is on another quarter or an earlier patch, so they cannot drift
+apart unnoticed. A later patch is accepted because the kernel packages' majors
+have held across one quarter's patches: the `q1.7-lts` modules ran unchanged
+up to `q1.12-lts`. An earlier patch is refused, as its exports can sit below
+the ranges' floors (#1515).
 
 That enforcement replaced an earlier rule that let them differ, on the grounds
 that these modules import only `com.liferay.portal.kernel.*`, whose package
@@ -150,7 +155,8 @@ on `v3.6.1` or earlier. Moving lines means moving `liferay.workspace.product`,
 `aica.shared.osgi.release` and `aica.shared.osgi.dxp.line` together, along with
 `RELEASE` and `EXPECTED_DXP_LINE` in `lcp-scripts/deploy.sh`. On Liferay Cloud,
 move the environment's Liferay image first: `deploy.sh` reads the line the
-image runs from `portal-impl.jar` and stages no modules on a mismatch, logging
+image runs from `portal-impl.jar` and stages no modules on another quarter or
+an earlier patch, logging
 an `ERROR` in `lcp log -s liferay` while the boot carries on (#1486). Two
 lessons are worth carrying:
 
@@ -504,4 +510,4 @@ _(Or in DXP: **Control Panel -> Search -> Index Actions -> Reindex All**)._
 
 ---
 
-_Last Reviewed: 2026-11-18_
+_Last Reviewed: 2026-12-03_
