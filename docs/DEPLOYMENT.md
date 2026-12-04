@@ -101,6 +101,24 @@ environment moves to a new DXP line:
    or set `RELEASE` and `EXPECTED_DXP_LINE` to a shared-modules release built
    for it.
 
+### Staying on 2026.Q3
+
+AICA itself targets 2026.Q4.0, but a team running these modules on Liferay
+Cloud reports that Q4 is not yet stable there, and is staying on 2026.Q3.9.
+That is a report from the field; AICA has not tested Q4 on Liferay Cloud
+either way.
+
+To stay on Q3, keep the current `deploy.sh` and pin the last shared-modules
+release built for it:
+
+```bash
+RELEASE=v3.5.4
+EXPECTED_DXP_LINE=dxp-2026.q3.0
+```
+
+It accepts any later 2026.Q3 patch, and logs, for example,
+`Portal runs 2026.Q3.9, a later patch of dxp-2026.q3.0`.
+
 ## Liferay Experience Cloud (SaaS)
 
 A SaaS instance cannot run AICA's microservice, so the microservice runs on
@@ -133,4 +151,4 @@ boot log says why.
 
 ---
 
-_Last Reviewed: 2026-12-03_
+_Last Reviewed: 2026-12-04_
