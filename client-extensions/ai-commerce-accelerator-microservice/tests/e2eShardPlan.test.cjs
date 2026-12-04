@@ -132,7 +132,7 @@ describe('the target chain (#1383, #718)', () => {
   } = require('./fixtures/sourceComments.cjs');
   const chains = () =>
     strip(fs.readFileSync(WORKFLOW, 'utf8')).match(
-      /\$\{\{ \(github\.event\.inputs\.node_target[^}]*\}\}/g
+      /\$\{\{[^}]*github\.event\.inputs\.node_target[^}]*\}\}/g
     ) || [];
 
   it('is the same expression wherever the target is resolved', () => {
@@ -143,7 +143,91 @@ describe('the target chain (#1383, #718)', () => {
 
   it('treats `nightly` as the secret target, never as a node name', () => {
     expect(chains()[0]).toBe(
-      "${{ (github.event.inputs.node_target != 'nightly' && github.event.inputs.node_target) || vars.LDM_NODE_TARGET || secrets.LDM_NODE_TARGET || 'local' }}"
+      "${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ((github.event.inputs.node_target != 'nightly' && github.event.inputs.node_target) || vars.LDM_NODE_TARGET || secrets.LDM_NODE_TARGET) || 'local' }}"
     );
+  });
+});
+
+// A pull request reaches this workflow through e2e-pull-request.yml and has no
+// dispatch inputs, so a chain that consults vars and secrets falls through to
+// the nightly's node. Only a schedule or a dispatch may name a remote node.
+// The shipped expression is evaluated rather than matched, so it is the
+// expression's behaviour that is held, not its spelling (#1165).
+describe('the target for each event (#1165)', () => {
+  const {
+    withoutHashComments: strip,
+  } = require('./fixtures/sourceComments.cjs');
+
+  function resolveTarget({ eventName, inputs, vars = {}, secrets = {} }) {
+    const [chain] =
+      strip(fs.readFileSync(WORKFLOW, 'utf8')).match(
+        /\$\{\{[^}]*github\.event\.inputs\.node_target[^}]*\}\}/g
+      ) || [];
+    if (!chain) throw new Error('target chain not found');
+
+    // GitHub's && and || return an operand, as JavaScript's do, and an empty
+    // string or a missing property is falsy in both.
+    const body = chain.slice(3, -2).replace(/==/g, '===');
+    const evaluate = new Function(
+      'github',
+      'vars',
+      'secrets',
+      `return ${body};`
+    );
+
+    return evaluate(
+      // A missing property is null in an expression, never an error.
+      { event_name: eventName, event: { inputs: inputs || {} } },
+      vars,
+      secrets
+    );
+  }
+
+  const nightlyNode = {
+    vars: { LDM_NODE_TARGET: 'node-a' },
+    secrets: { LDM_NODE_TARGET: 'node-b' },
+  };
+
+  it('is local for a pull request, whatever names a node', () => {
+    expect(resolveTarget({ eventName: 'pull_request', ...nightlyNode })).toBe(
+      'local'
+    );
+  });
+
+  it('is local for any event outside the allowlist', () => {
+    expect(resolveTarget({ eventName: 'push', ...nightlyNode })).toBe('local');
+  });
+
+  it('is the nightly node for the schedule', () => {
+    expect(
+      resolveTarget({
+        eventName: 'schedule',
+        secrets: { LDM_NODE_TARGET: 'node-b' },
+      })
+    ).toBe('node-b');
+  });
+
+  it('is the nightly node for a dispatch asking for `nightly`', () => {
+    expect(
+      resolveTarget({
+        eventName: 'workflow_dispatch',
+        inputs: { node_target: 'nightly' },
+        secrets: { LDM_NODE_TARGET: 'node-b' },
+      })
+    ).toBe('node-b');
+  });
+
+  it('is what a dispatch names', () => {
+    expect(
+      resolveTarget({
+        eventName: 'workflow_dispatch',
+        inputs: { node_target: 'local' },
+        ...nightlyNode,
+      })
+    ).toBe('local');
+  });
+
+  it('is local for a schedule with no node configured', () => {
+    expect(resolveTarget({ eventName: 'schedule' })).toBe('local');
   });
 });
