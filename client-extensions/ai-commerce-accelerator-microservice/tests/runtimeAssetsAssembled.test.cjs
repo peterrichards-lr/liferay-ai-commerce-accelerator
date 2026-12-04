@@ -146,6 +146,14 @@ function gitIgnoredPaths(root = CX_ROOT) {
       input: candidates.join('\0') + '\0',
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'ignore'],
+      // Without git's own variables. A pre-push hook in a worktree exports
+      // GIT_DIR with no GIT_WORK_TREE, and git then takes `cwd` as the top of
+      // the work tree, matching .gitignore rules against the wrong root: the
+      // probe below was reported as not ignored, and only under the hook
+      // (#1522).
+      env: Object.fromEntries(
+        Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+      ),
     });
 
     return new Set(
