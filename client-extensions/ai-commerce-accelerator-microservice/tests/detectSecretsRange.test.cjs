@@ -35,6 +35,22 @@ function sandboxEnv() {
 }
 
 /**
+ * A scratch repository, created with the scrubbed environment like every other
+ * git call here. `git init` under a hook's GIT_DIR, with no work tree,
+ * reinitialises THAT directory as bare. From a worktree it is
+ * `<main>/.git/worktrees/<name>`, whose config is the main checkout's, so a
+ * push from a worktree left the main checkout with `core.bare = true` and
+ * every git command failing there (#1522).
+ */
+function initScratchRepository(dir) {
+  execFileSync('git', ['init', '-q'], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: sandboxEnv(),
+  });
+}
+
+/**
  * The secrets check ran in exactly one place - the pre-commit hook - and that
  * place is skippable with `--no-verify`, which worktree work does routinely
  * because a fresh worktree has no node_modules for lint-staged. Nothing scanned
@@ -170,10 +186,46 @@ describe('detect-secrets: it actually fails on a planted secret (#1001)', () => 
   // the same mechanism with somewhere harmless to land: with the scrub, the
   // planted secret is still found in the sandbox; without it, the sandbox never
   // receives the commits and the range finds nothing (#1033).
+  // The guard above set GIT_DIR only after creating its scratch repository, so
+  // the hook's own GIT_DIR reached that `git init` and marked the repository
+  // the push came from as bare (#1522). A decoy stands in for that repository.
+  it('creates its scratch repository without touching an ambient GIT_DIR', () => {
+    const decoy = fs.mkdtempSync(path.join(os.tmpdir(), 'secrets-decoy-'));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'secrets-scratch-'));
+    initScratchRepository(decoy);
+
+    const previous = process.env.GIT_DIR;
+    process.env.GIT_DIR = path.join(decoy, '.git');
+
+    try {
+      initScratchRepository(scratch);
+    } finally {
+      if (previous === undefined) {
+        delete process.env.GIT_DIR;
+      } else {
+        process.env.GIT_DIR = previous;
+      }
+    }
+
+    try {
+      const bare = execFileSync('git', ['config', '--get', 'core.bare'], {
+        cwd: decoy,
+        encoding: 'utf8',
+        env: sandboxEnv(),
+      }).trim();
+
+      expect(bare).toBe('false');
+      expect(fs.existsSync(path.join(scratch, '.git'))).toBe(true);
+    } finally {
+      fs.rmSync(decoy, { recursive: true, force: true });
+      fs.rmSync(scratch, { recursive: true, force: true });
+    }
+  });
+
   it('stays in the sandbox when git hands it a GIT_DIR, as a hook does', () => {
     const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'secrets-hook-'));
 
-    execFileSync('git', ['init', '-q'], { cwd: elsewhere, encoding: 'utf8' });
+    initScratchRepository(elsewhere);
 
     const previous = process.env.GIT_DIR;
     process.env.GIT_DIR = path.join(elsewhere, '.git');

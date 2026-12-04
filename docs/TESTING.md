@@ -125,6 +125,22 @@ gh workflow run e2e-verification.yml --ref master \
 
 The workflow uses the LDM version in the repository variable `LDM_VERSION`.
 
+### On pull requests
+
+A pull request to `master` that touches a path where a defect can only show up
+in a deployed stack also runs the suite, through **E2E on Pull Request**. That
+covers the orchestrator, the specs, the client-extension manifests and
+`LCP.json` files, the microservice's `Dockerfile`, bootstrap and LXC
+resolution, the SDK pin in either `package.json`, `gradle.properties`,
+`build.gradle`, and the two workflows. The full list, and why each path is on
+it, is in `.github/workflows/e2e-pull-request.yml`.
+
+These runs are always local: the stack runs on the GitHub runner, in three
+shards, and never on a remote node. No live AI provider is used. The run is
+not a required check, and a newer push cancels the older run. Pull requests
+from forks and from Dependabot skip it, because they get no secrets and the
+portal cannot be activated without the licence.
+
 ## After a release
 
 The **Quickstart Check** workflow runs after each release is packaged. It runs
@@ -137,4 +153,4 @@ preventing one. See [Releases](./RELEASES.md).
 
 ---
 
-_Last Reviewed: 2026-12-03_
+_Last Reviewed: 2026-12-04_

@@ -66,6 +66,21 @@ on:
     # nothing has landed on the default branch since the last successful run,
     # so we're not burning ~1.5h of runner time verifying unchanged code.
     - cron: '0 2 * * *'
+  # Pull requests, through e2e-pull-request.yml, which owns the path filter.
+  # A called workflow sees only the secrets its caller passes, and that caller
+  # passes the three a local stack needs. So a PR run has no node target, node
+  # config, AWS or SSH credentials, or AI keys to reach for. The target is
+  # also forced to `local` below for any event but schedule and dispatch. The
+  # caller's event is what this workflow sees, so `github.event_name` is
+  # `pull_request` here. See #1165.
+  workflow_call:
+    secrets:
+      LIFERAY_LICENSE:
+        required: false
+      LIFERAY_USER:
+        required: false
+      LIFERAY_PASSWORD:
+        required: false
 
 jobs:
   # Only meaningful for the nightly schedule: a dispatch, by hand or after a
@@ -157,10 +172,15 @@ jobs:
           NODE_POWER_CONFIG: ${{ secrets.NODE_POWER_CONFIG }}
         run: python3 scripts/node_config_from_secret.py
 
+      # An allowlist of events, not a list of exceptions. Only a schedule or a
+      # dispatch may name a remote node. Every other event, a pull request
+      # among them, has no dispatch inputs, so the chain would otherwise fall
+      # through to the nightly's node. The job env below reads the same
+      # expression, character for character (#1081, #1165).
       - name: Resolve the target node and the shard plan
         id: plan
         env:
-          REQUESTED_NODE: ${{ (github.event.inputs.node_target != 'nightly' && github.event.inputs.node_target) || vars.LDM_NODE_TARGET || secrets.LDM_NODE_TARGET || 'local' }}
+          REQUESTED_NODE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ((github.event.inputs.node_target != 'nightly' && github.event.inputs.node_target) || vars.LDM_NODE_TARGET || secrets.LDM_NODE_TARGET) || 'local' }}
         run: |
           TARGET="${REQUESTED_NODE:-local}"
           echo "target=$TARGET" >> "$GITHUB_OUTPUT"
@@ -221,7 +241,7 @@ jobs:
       # actually uses - so it fell through to a literal node name and powered off
       # an instance the suite had never touched, leaving the instance it did use
       # running and billable every night (#718).
-      E2E_TARGET_NODE: ${{ (github.event.inputs.node_target != 'nightly' && github.event.inputs.node_target) || vars.LDM_NODE_TARGET || secrets.LDM_NODE_TARGET || 'local' }}
+      E2E_TARGET_NODE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && ((github.event.inputs.node_target != 'nightly' && github.event.inputs.node_target) || vars.LDM_NODE_TARGET || secrets.LDM_NODE_TARGET) || 'local' }}
 
     steps:
       # Two places now decide what the target is: the plan job, to choose a

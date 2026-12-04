@@ -158,6 +158,12 @@ docker exec -u 0 <container> mv /tmp/aica-staging/artifact.zip /opt/liferay/depl
 - **Masking**: GitHub masks a secret only as its exact full value, and the parts of `NODE_POWER_CONFIG` are printed separately (a node name in a log line, an instance id by the AWS CLI). So every job that touches a node runs `scripts/node_config_from_secret.py` first. It emits `::add-mask::` for each node name, instance id, region and host, and with `--write` writes `.node-power-config.json` for `node_power.sh` and the E2E. Masks are per job, so each job does this for itself.
 - **What masking cannot reach**: a `workflow_dispatch` input is shown on that run's page. Dispatch with `node_target=nightly` to run against the nightly's node from the secret without naming it; a node name typed there is published on that run. An empty input is not the nightly: GitHub fills it with the default, `local`.
 
+## Pull Requests Run Local, and Cannot Reach a Node
+
+- **The Issue**: Some defects show up only in a deployed stack, so they failed in the nightly the day after they merged, or in a release build. `loopbackLiferayUrl.test.cjs` passed on a workstation and failed inside the orchestrator, because it inherited the orchestrator's `COM_LIFERAY_LXC_*` (#1158). Adding a `pull_request` trigger to `e2e-verification.yml` would not have been safe. With no dispatch inputs, its target chain fell through to `vars.LDM_NODE_TARGET || secrets.LDM_NODE_TARGET`, the nightly's remote node, and every node and AWS credential would have been in the PR run's environment (#1165).
+- **The Fix**: `e2e-pull-request.yml` runs on pull requests that touch a listed path. It calls `e2e-verification.yml` through `workflow_call` and passes only `LIFERAY_LICENSE`, `LIFERAY_USER` and `LIFERAY_PASSWORD`. A called workflow sees no secret its caller does not pass, so a PR run has no node target, no `NODE_POWER_CONFIG`, no AWS or SSH credentials and no AI keys. Separately, both places that resolve the target accept a node only on `schedule` or `workflow_dispatch`, and resolve to `local` for every other event. That covers `vars.LDM_NODE_TARGET`, which a called workflow can still read. A called workflow sees the caller's event, so `github.event_name` is `pull_request` there.
+- **What it leaves alone**: The run is not a required check. Fork and Dependabot pull requests skip it, because they get no Actions secrets and an unlicensed portal fails every spec without saying why. `lcp-scripts/deploy.sh` is not in the path list: it runs on Liferay Cloud only, and this stack never sources it.
+
 ## LDM URL Resolution and Protocol Support
 
 - **The Issue**: When running E2E tests against an existing project instance (e.g. `fragments-test-env` running at `http://localhost:8080`), the test orchestrator extracts the domain name without its protocol or port and prepends `https://`. This leads to network timeouts because it attempts to query plain HTTP ports using HTTPS. Additionally, LDM list outputs can contain ANSI color escape sequences that contaminate the parsed URL.
@@ -185,4 +191,4 @@ docker exec -u 0 <container> mv /tmp/aica-staging/artifact.zip /opt/liferay/depl
 
 ---
 
-_Last Reviewed: 2026-10-23_
+_Last Reviewed: 2026-12-04_
