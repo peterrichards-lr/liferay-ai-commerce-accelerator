@@ -39,6 +39,16 @@ v2.26.11 to v2.26.14 stop with `'liferay-search-global' container does not exist
 > `ldm import` and `ldm run` against a checked-out tree, which is a different
 > entry point from the one above.
 >
+> On Windows, LDM's own verification covers importing a local package and
+> deploying OSGi modules, but not `ldm quickstart`, client extensions that
+> Liferay has to register, fragment overrides or a custom host name. Before
+> each release we check that every file name in the package is one Windows can
+> create. One limit is yours to respect: **run `ldm quickstart aica` from a
+> short directory, such as `C:\demos`**. Windows refuses paths longer than 260
+> characters unless long paths are enabled, the package's deepest file sits
+> about 190 characters below the directory you start in, and LDM skips a file
+> it cannot write without reporting it.
+>
 > Nothing here is known to be broken. If you are on Windows or an Intel Mac you
 > are the first to walk it, so please
 > [open an issue](https://github.com/peterrichards-lr/liferay-ai-commerce-accelerator/issues)
@@ -278,4 +288,4 @@ During initial boot, you may see `OptimisticLockException` for `UserImpl`. This 
 
 ---
 
-_Last Reviewed: 2026-12-01_
+_Last Reviewed: 2026-12-04_
