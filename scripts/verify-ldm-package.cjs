@@ -64,13 +64,17 @@ const OSGI_MODULE_DIR = 'osgi/modules/';
  * needed to check it. See #1292.
  *
  * Win32's MAX_PATH is 260 characters including the drive and the terminator,
- * unless long paths are enabled machine-wide, which we cannot assume.
- * Quickstart creates the project in the user's current directory, so the
- * prefix in front of a member is theirs: 180 leaves 79 characters for
- * something like `C:\Users\<name>\Documents\liferay-ai-commerce-accelerator\`.
- * v3.3.61's deepest member is 160 characters.
+ * unless long paths are enabled machine-wide, which we cannot assume. LDM has
+ * no long-path handling of its own, and restores files.tar.gz with tarfile's
+ * errorlevel 0, so a member past the limit is dropped silently and the import
+ * still reports success. Quickstart restores into
+ * `<cwd>\liferay-ai-commerce-accelerator\`, 32 characters plus the user's
+ * own directory. 160 leaves 67 characters for that directory, room for
+ * `C:\Users\<name>\Documents\demos`; docs/QUICKSTART.md tells Windows
+ * users to start from a short one. v3.3.61's deepest member is exactly 160:
+ * this limit holds the line rather than leaving room to grow into.
  */
-const MAX_WINDOWS_MEMBER_PATH = 180;
+const MAX_WINDOWS_MEMBER_PATH = 160;
 const WINDOWS_ILLEGAL_CHARACTERS = /[<>:"|?*\\\u0000-\u001f]/u;
 const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/iu;
 
