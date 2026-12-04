@@ -57,6 +57,24 @@ const CLIENT_EXTENSION_DIR = 'osgi/client-extensions/';
 const OSGI_MODULE_DIR = 'osgi/modules/';
 
 /**
+ * LDM unpacks `files.tar.gz` onto the consumer's own disk, so on Windows every
+ * member name has to be one NTFS and Win32 accept. Our containers are Linux
+ * containers and behave alike everywhere; this is the part of a Windows install
+ * that depends on our package rather than on LDM, and no Windows machine is
+ * needed to check it. See #1292.
+ *
+ * Win32's MAX_PATH is 260 characters including the drive and the terminator,
+ * unless long paths are enabled machine-wide, which we cannot assume.
+ * Quickstart creates the project in the user's current directory, so the
+ * prefix in front of a member is theirs: 180 leaves 79 characters for
+ * something like `C:\Users\<name>\Documents\liferay-ai-commerce-accelerator\`.
+ * v3.3.61's deepest member is 160 characters.
+ */
+const MAX_WINDOWS_MEMBER_PATH = 180;
+const WINDOWS_ILLEGAL_CHARACTERS = /[<>:"|?*\\\u0000-\u001f]/u;
+const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/iu;
+
+/**
  * LDM writes meta values as strings, so `"false"` has to read as false, while an
  * absent key reads as false too.
  */
@@ -128,6 +146,77 @@ const formatList = (values) => `[${values.map(format).join(', ')}]`;
 
 const withoutTrailingSlash = (directory) => directory.replace(/\/$/u, '');
 
+const memberPath = (name) => normaliseName(name).replace(/\/$/u, '');
+
+const longestMember = (innerNames) =>
+  innerNames
+    .map(memberPath)
+    .reduce(
+      (longest, name) => (name.length > longest.length ? name : longest),
+      ''
+    );
+
+/**
+ * Member names Windows cannot create, each with the reason. A name that occurs
+ * twice exactly is not reported: extracting it again overwrites the first copy
+ * on every platform. Two names that differ only in case are, because NTFS
+ * holds one of them and the other is lost.
+ */
+function windowsUnsafeMembers(innerNames, linkNames = []) {
+  const unsafe = [];
+  const byFoldedName = new Map();
+
+  for (const name of new Set(innerNames.map(memberPath))) {
+    if (!name) {
+      continue;
+    }
+
+    if (name.length > MAX_WINDOWS_MEMBER_PATH) {
+      unsafe.push(
+        `${format(name)} is ${name.length} characters (limit ${MAX_WINDOWS_MEMBER_PATH})`
+      );
+    }
+
+    for (const segment of name.split('/')) {
+      if (WINDOWS_ILLEGAL_CHARACTERS.test(segment)) {
+        unsafe.push(`${format(name)} has a character Windows forbids`);
+      } else if (WINDOWS_RESERVED_NAME.test(segment)) {
+        unsafe.push(
+          `${format(name)} uses the reserved name ${format(segment)}`
+        );
+      } else if (
+        /[ .]$/u.test(segment) &&
+        segment !== '.' &&
+        segment !== '..'
+      ) {
+        unsafe.push(
+          `${format(name)} has a segment ending in a space or dot, which Windows drops`
+        );
+      } else {
+        continue;
+      }
+      break;
+    }
+
+    const folded = name.toLowerCase();
+    if (byFoldedName.has(folded)) {
+      unsafe.push(
+        `${format(byFoldedName.get(folded))} and ${format(name)} differ only in case`
+      );
+    } else {
+      byFoldedName.set(folded, name);
+    }
+  }
+
+  for (const name of linkNames) {
+    unsafe.push(
+      `${format(memberPath(name))} is a link, which Windows extracts only with privileges`
+    );
+  }
+
+  return unsafe;
+}
+
 /**
  * Report everything BEFORE asserting anything. A run that trips one assertion
  * should still tell us the surrounding facts - v3.3.49 died on
@@ -159,6 +248,10 @@ function describePackage(facts) {
     describe('build-only files', buildOnlyMembers(innerNames).length),
     describe('osgi modules staged', orNone(stagedJars)),
     describe('osgi modules packaged', orNone(packagedOsgiModules(innerNames))),
+    describe(
+      'longest member path',
+      `${longestMember(innerNames).length} of ${MAX_WINDOWS_MEMBER_PATH} characters`
+    ),
   ];
 }
 
@@ -172,6 +265,7 @@ function collectProblems(facts) {
     stagedDir,
     stagedDirExists,
     stagedJars,
+    linkNames = [],
   } = facts;
 
   const problems = [];
@@ -296,6 +390,14 @@ function collectProblems(facts) {
     );
   }
 
+  const windowsUnsafe = windowsUnsafeMembers(innerNames, linkNames);
+  if (windowsUnsafe.length) {
+    problems.push(
+      `${windowsUnsafe.length} member(s) cannot be extracted on Windows, e.g.` +
+        ` ${windowsUnsafe.slice(0, 3).join('; ')} (#1292)`
+    );
+  }
+
   if (!truthy(meta.ssl)) {
     problems.push(
       `ssl=${format(meta.ssl)}; expected a truthy value. Without it LDM` +
@@ -351,6 +453,21 @@ function readPackage(packagePath, { stagedDir = DEFAULT_STAGED_DIR } = {}) {
 
     const inner = path.join(workspace, normaliseName(filesMember));
     const innerNames = listArchive(inner);
+    // Symbolic and hard links, from the type column of a verbose listing:
+    // `l` and `h` in both GNU tar and bsdtar. The name is what precedes
+    // the ` -> ` or ` link to ` that follows it.
+    const linkNames = execFileSync('tar', ['tvzf', inner], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    })
+      .split('\n')
+      .filter((line) => /^[lh]/u.test(line))
+      .map((line) =>
+        line
+          .replace(/ (->|link to) .*$/u, '')
+          .split(/\s+/u)
+          .pop()
+      );
     const portalExtMember = memberNamed(innerNames, PORTAL_EXT_MEMBER);
     const stagedDirExists = fs.existsSync(stagedDir);
 
@@ -359,6 +476,7 @@ function readPackage(packagePath, { stagedDir = DEFAULT_STAGED_DIR } = {}) {
       members: members.map(normaliseName),
       sizeMb: fs.statSync(packagePath).size / 1024 / 1024,
       innerNames,
+      linkNames,
       portalExt: portalExtMember ? readMember(inner, portalExtMember) : '',
       stagedDir,
       stagedDirExists,
@@ -423,6 +541,7 @@ if (require.main === module) {
 module.exports = {
   EXPECTED_HOST_NAME,
   MAX_PACKAGE_MB,
+  MAX_WINDOWS_MEMBER_PATH,
   REQUIRED_META_KEYS,
   buildHostEnvKeys,
   collectProblems,
@@ -432,4 +551,5 @@ module.exports = {
   pinnedPropertyKeys,
   readPackage,
   truthy,
+  windowsUnsafeMembers,
 };
