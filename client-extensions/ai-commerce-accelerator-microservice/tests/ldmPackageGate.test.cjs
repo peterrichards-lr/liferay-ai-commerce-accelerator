@@ -4,6 +4,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const {
+  MAX_WINDOWS_MEMBER_PATH,
   collectProblems,
   describePackage,
   parseCustomEnv,
@@ -317,6 +318,70 @@ describe('collectProblems', () => {
     ).toEqual([]);
   });
 
+  // LDM unpacks files.tar.gz onto the consumer's disk, so on Windows every
+  // member must be a name NTFS and Win32 accept (#1292).
+  describe('names Windows cannot extract (#1292)', () => {
+    const deep = (length) => `./client-extensions/${'x'.repeat(length - 18)}`;
+
+    it.each([
+      [
+        'a path past the limit',
+        [deep(MAX_WINDOWS_MEMBER_PATH + 1)],
+        'characters (limit',
+      ],
+      [
+        'a reserved device name',
+        ['./files/aux.json'],
+        'reserved name "aux.json"',
+      ],
+      [
+        'a character Windows forbids',
+        ['./files/a:b.txt'],
+        'character Windows forbids',
+      ],
+      [
+        'a segment ending in a dot',
+        ['./files/notes./x.txt'],
+        'ending in a space or dot',
+      ],
+      [
+        'two names differing only in case',
+        ['./files/Readme.md', './files/README.md'],
+        'differ only in case',
+      ],
+    ])('refuses %s', (_, names, expected) => {
+      const problem = onlyProblem((facts) => {
+        facts.innerNames.push(...names);
+      });
+
+      expect(problem).toContain('cannot be extracted on Windows');
+      expect(problem).toContain(expected);
+    });
+
+    it('refuses a link', () => {
+      const problem = onlyProblem((facts) => {
+        facts.linkNames = ['./files/latest'];
+      });
+
+      expect(problem).toContain('"files/latest" is a link');
+    });
+
+    it('accepts a path at the limit, and a member listed twice exactly', () => {
+      expect(deep(MAX_WINDOWS_MEMBER_PATH).length - 2).toBe(
+        MAX_WINDOWS_MEMBER_PATH
+      );
+      expect(
+        problemsAfter((facts) => {
+          facts.innerNames.push(
+            deep(MAX_WINDOWS_MEMBER_PATH),
+            './.ldm/fragment-overrides.json',
+            './.ldm/fragment-overrides.json'
+          );
+        })
+      ).toEqual([]);
+    });
+  });
+
   it('reports every problem rather than stopping at the first', () => {
     const problems = problemsAfter((facts) => {
       facts.meta.includes_database = 'true';
@@ -409,7 +474,10 @@ describe('describePackage', () => {
 describe('readPackage', () => {
   let workspace;
 
-  const writePackage = (meta, { portalExt = 'session.timeout=120\n' } = {}) => {
+  const writePackage = (
+    meta,
+    { portalExt = 'session.timeout=120\n', link = false } = {}
+  ) => {
     const build = path.join(workspace, 'build');
     const inner = path.join(build, 'inner');
 
@@ -427,6 +495,10 @@ describe('readPackage', () => {
       path.join(inner, 'files/portal-ext.properties'),
       portalExt
     );
+    if (link) {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      fs.symlinkSync('portal-ext.properties', path.join(inner, 'files/latest'));
+    }
 
     execFileSync('tar', [
       'czf',
@@ -477,6 +549,22 @@ describe('readPackage', () => {
     expect(facts.stagedDirExists).toBe(true);
     expect(facts.stagedJars).toEqual(['site-type.jar']);
     expect(facts.sizeMb).toBeGreaterThan(0);
+  });
+
+  it('lists the links in the inner archive, and nothing else (#1292)', () => {
+    const plain = readPackage(writePackage({ tag: '2026.q1.7-lts' }), {
+      stagedDir: workspace,
+    });
+    fs.rmSync(path.join(workspace, 'build'), { force: true, recursive: true });
+    const linked = readPackage(
+      writePackage({ tag: '2026.q1.7-lts' }, { link: true }),
+      { stagedDir: workspace }
+    );
+
+    expect(plain.linkNames).toEqual([]);
+    expect(linked.linkNames.map((name) => name.replace(/^\.\//u, ''))).toEqual([
+      'files/latest',
+    ]);
   });
 
   it('records an absent staged directory rather than failing to read it', () => {
