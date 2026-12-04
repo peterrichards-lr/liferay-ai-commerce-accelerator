@@ -188,7 +188,7 @@ To maintain absolute code quality, stability, and a logical git history as the a
 ### 2. Local Pre-flight Gatekeeper (`verify:all`)
 
 - Before pushing any branch or opening/updating a Pull Request, developers (and AI assistants) **MUST** ensure the required `CI/build-and-test` check passes: Prettier, ESLint, markdownlint, a Gradle build, and the full unit test suite (`yarn test`). This runs automatically on every PR via `.github/workflows/ci.yml`; run it locally first (`yarn prettier --check . && yarn workspaces run eslint . && yarn lint:md && ./gradlew build -x test && yarn test`) to catch failures before pushing.
-- The full Playwright E2E suite is **not** a per-PR gate — against a real Liferay DXP container it takes on the order of 1.5 hours, which is untenable to run on every PR. It instead runs nightly via `.github/workflows/e2e-verification.yml` (schedule-only, and skips itself automatically if nothing has landed on `master` since the last successful run), plus on-demand via `workflow_dispatch` or `release: published`.
+- The full Playwright E2E suite is **not** a required PR check. It runs nightly via `.github/workflows/e2e-verification.yml` (skipping itself if nothing has landed on `master` since the last successful run), after each release, and on demand via `workflow_dispatch`. A PR that touches a path where a defect can only show up in a deployed stack also runs it, against a local stack on the runner, through `.github/workflows/e2e-pull-request.yml`, which lists those paths.
 - Still, run it yourself before opening a PR that touches generator/workflow logic, LDM integration, or anything else the Playwright suite exercises — a regression there won't be caught until the next nightly run otherwise:
 
   ```bash
@@ -221,4 +221,4 @@ Thank you for contributing!
 
 ---
 
-_Last Updated: 2026-10-16_ | _Last Reviewed: 2026-10-16_
+_Last Updated: 2026-12-04_ | _Last Reviewed: 2026-12-04_

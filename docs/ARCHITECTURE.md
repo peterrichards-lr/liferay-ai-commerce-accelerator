@@ -217,7 +217,7 @@ flowchart LR
     D -->|links, review dates, rendered output| E[Merge]
 
     S["Static Analysis (Semgrep)"] -. advisory .-> E
-    T["E2E Verification (ldm + Playwright)"] -. release and manual only .-> E
+    T["E2E Verification (ldm + Playwright)"] -. advisory on stack-path PRs .-> E
 ```
 
 **What actually blocks a merge** is the solid path above: linting, the unit and
@@ -227,9 +227,10 @@ gates, and the distinction matters when reading a green pull request:
 - **Semgrep** runs on every pull request and reports, but `semgrep.yml` sets
   `continue-on-error: true`, so a finding cannot fail the run. See
   [#1280](https://github.com/peterrichards-lr/liferay-ai-commerce-accelerator/issues/1280).
-- **E2E verification** is triggered by `release: published` and
-  `workflow_dispatch`, never by `pull_request`. CI shellchecks
-  `run-e2e-ldm.sh` but does not execute the suite. See
+- **E2E verification** runs nightly, after each release and by hand. It also
+  runs on a pull request that touches a path where a defect can only show up
+  in a deployed stack, against a local stack on the runner. That run is not a
+  required check, so a red one does not block the merge. See
   [#1165](https://github.com/peterrichards-lr/liferay-ai-commerce-accelerator/issues/1165).
 - **Performance benchmarking** (`autocannon`) is a local tool. It is not wired
   into any workflow, and this document previously showed it as a pipeline gate.
@@ -238,4 +239,4 @@ gates, and the distinction matters when reading a green pull request:
 
 ---
 
-_Last Updated: 2026-10-15_ | _Last Reviewed: 2026-10-15_
+_Last Updated: 2026-12-04_ | _Last Reviewed: 2026-12-04_

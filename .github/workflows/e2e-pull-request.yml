@@ -1,0 +1,87 @@
+name: E2E on Pull Request
+
+# Runs the E2E suite before merge, but only for changes that can fail nowhere
+# except a deployed stack. The run is local: the stack is on the GitHub
+# runner, never a remote node, and no live AI provider is used. This is not a
+# required check. See #1165.
+#
+# A caller rather than a `pull_request` trigger inside e2e-verification.yml,
+# because a called workflow sees only the secrets passed to it. A PR run gets
+# the licence and the portal login and nothing else: no LDM_NODE_TARGET, no
+# NODE_POWER_CONFIG, no AWS or SSH credentials, no AI keys. So it could not
+# wake, reach or register a node even if the target expression were wrong.
+
+on:
+  pull_request:
+    branches: [master]
+    # Each path is here because a defect in it shows up only once the stack
+    # is built and booted. `yarn test` and the Gradle build in CI pass either way.
+    #
+    #   the two workflows        the run itself; this PR's own change is tested
+    #   run-e2e-ldm.sh           the orchestrator, whose environment leaks
+    #                            into everything it runs (#1158)
+    #   test-e2e-orchestrator.js `yarn verify`, the spec runner
+    #   playwright/**            the specs, which only ever run against a stack
+    #   client-extension.yaml    the manifests LDM deploys (#1136, #1144)
+    #   LCP.json                 read by LDM for each extension, and by the
+    #                            orchestrator for its hostnames
+    #   application.json         the microservice's LXC config (#1131)
+    #   Dockerfile               the image is built only by `ldm run` (#1235)
+    #   bootstrap.cjs,
+    #   lxcReadiness.cjs,
+    #   liferayEnv.cjs           LXC and environment resolution (#1133, #1137)
+    #   package.json (both)      the SDK pin, carried by each (#1162)
+    #   gradle.properties        the DXP tag the stack boots and the shared
+    #                            OSGi release; a bundle that will not resolve
+    #                            shows only in the boot log (#1484)
+    #   build.gradle             `./gradlew deploy`: every extension zip and
+    #                            the shared OSGi download (#1515)
+    #
+    # Left out on purpose:
+    #   lcp-scripts/deploy.sh    runs on Liferay Cloud only; this stack never
+    #                            sources it, so a run would prove nothing
+    #   yarn.lock                its churn is Dependabot's, which is skipped
+    #                            below for want of secrets
+    #   utils/constants.cjs      a general module; the code that reads its LXC
+    #                            default is listed above
+    paths:
+      - '.github/workflows/e2e-pull-request.yml'
+      - '.github/workflows/e2e-verification.yml'
+      - 'scripts/run-e2e-ldm.sh'
+      - 'scripts/test-e2e-orchestrator.js'
+      - 'playwright/**'
+      - 'client-extensions/*/client-extension.yaml'
+      - 'client-extensions/*/LCP.json'
+      - 'client-extensions/ai-commerce-accelerator-microservice/application.json'
+      - 'client-extensions/ai-commerce-accelerator-microservice/Dockerfile'
+      - 'client-extensions/ai-commerce-accelerator-microservice/bootstrap.cjs'
+      - 'client-extensions/ai-commerce-accelerator-microservice/utils/lxcReadiness.cjs'
+      - 'client-extensions/ai-commerce-accelerator-microservice/utils/liferayEnv.cjs'
+      - 'client-extensions/ai-commerce-accelerator-microservice/package.json'
+      - 'package.json'
+      - 'gradle.properties'
+      - 'build.gradle'
+
+# A new push supersedes the run for the older one. Each shard also cancels its
+# own predecessor, through the local concurrency key in e2e-verification.yml.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    # Fork PRs and Dependabot's get no Actions secrets. Without the licence the
+    # portal serves its activation page and every spec fails. That would be a
+    # red run that says nothing about the change, so skip it instead.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    uses: ./.github/workflows/e2e-verification.yml
+    # The called workflow can only narrow these, never widen them, and its
+    # check-for-changes job asks for actions: read even though it is skipped
+    # here.
+    permissions:
+      contents: read
+      actions: read
+    secrets:
+      LIFERAY_LICENSE: ${{ secrets.LIFERAY_LICENSE }}
+      LIFERAY_USER: ${{ secrets.LIFERAY_USER }}
+      LIFERAY_PASSWORD: ${{ secrets.LIFERAY_PASSWORD }}
